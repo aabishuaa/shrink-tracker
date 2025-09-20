@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScaledMFT Algorithm Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .back-button {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #4a90e2;
+            color: #4a90e2;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+        }
+
+        .back-button:hover {
+            background: #4a90e2;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(74, 144, 226, 0.3);
+        }
+
+        .back-button::before {
+            content: '←';
+            font-size: 1.2rem;
+        }
+
+        .header {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+            border-bottom: 2px solid #333;
+        }
+
+        .title {
+            font-size: 2.5em;
+            font-weight: 300;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ffffff, #cccccc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            color: #aaa;
+            margin-bottom: 15px;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        .stage-info {
+            background: #1a1a1a;
+            padding: 15px 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border-left: 4px solid #4a90e2;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .stage-title {
+            font-size: 1.3em;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: #4a90e2;
+        }
+
+        .stage-description {
+            color: #ccc;
+            font-size: 1em;
+            line-height: 1.4;
+        }
+
+        .visualization-area {
+            position: relative;
+            background: #111;
+            border: 2px solid #333;
+            border-radius: 15px;
+            padding: 40px;
+            max-width: 900px;
+            width: 100%;
+            min-height: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .frame-container {
+            position: relative;
+            background: #2a2a2a;
+            border: 2px solid #555;
+            border-radius: 8px;
+            transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .frame-content {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #333 0%, #222 50%, #333 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .resolution-label {
+            position: absolute;
+            top: -35px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #4a90e2;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.9em;
+            font-weight: 500;
+            white-space: nowrap;
+            box-shadow: 0 2px 10px rgba(74, 144, 226, 0.3);
+        }
+
+        .speedup-indicator {
+            position: absolute;
+            top: -35px;
+            right: 0;
+            background: #28a745;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .speedup-indicator.show {
+            opacity: 1;
+        }
+
+        .keypoint {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+            transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            z-index: 10;
+        }
+
+        .keypoint::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.3;
+            }
+
+            50% {
+                transform: scale(1.5);
+                opacity: 0.1;
+            }
+        }
+
+        .flow-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+
+        .flow-overlay.active {
+            opacity: 1;
+        }
+
+        .flow-arrow {
+            position: absolute;
+            width: 30px;
+            height: 3px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.3));
+            opacity: 0;
+            transition: all 0.5s ease;
+            z-index: 1001;
+        }
+
+        .flow-arrow::after {
+            content: '';
+            position: absolute;
+            right: -6px;
+            top: -3px;
+            width: 0;
+            height: 0;
+            border-left: 9px solid rgba(255, 255, 255, 0.8);
+            border-top: 4.5px solid transparent;
+            border-bottom: 4.5px solid transparent;
+        }
+
+        .flow-arrow.active {
+            opacity: 1;
+            animation: flowMove 3s infinite ease-in-out;
+        }
+
+        @keyframes flowMove {
+
+            0%,
+            100% {
+                transform: translateX(0) translateY(0);
+                opacity: 0.8;
+            }
+
+            25% {
+                transform: translateX(5px) translateY(-2px);
+                opacity: 1;
+            }
+
+            50% {
+                transform: translateX(8px) translateY(1px);
+                opacity: 0.9;
+            }
+
+            75% {
+                transform: translateX(3px) translateY(-1px);
+                opacity: 1;
+            }
+        }
+
+        .processing-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(74, 144, 226, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 20;
+        }
+
+        .processing-indicator.show {
+            opacity: 1;
+        }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            background: linear-gradient(135deg, #4a90e2, #357abd);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(74, 144, 226, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 144, 226, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            max-width: 600px;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4a90e2, #357abd);
+            width: 0%;
+            transition: width 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            border-radius: 2px;
+        }
+
+        .performance-stats {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.8em;
+            color: #ccc;
+            min-width: 200px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .performance-stats.show {
+            opacity: 1;
+        }
+
+        .performance-stats div {
+            margin-bottom: 5px;
+        }
+
+        .performance-stats .metric {
+            color: #4a90e2;
+            font-weight: 500;
+        }
+
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2em;
+            }
+
+            .visualization-area {
+                padding: 20px;
+                min-height: 400px;
+            }
+
+            .controls {
+                margin-top: 20px;
+            }
+
+            .btn {
+                padding: 10px 20px;
+                font-size: 0.9em;
+            }
+
+            .scale-selector {
+                gap: 5px;
+            }
+
+            .scale-btn {
+                padding: 6px 12px;
+                font-size: 0.8em;
+            }
+
+            .back-button {
+                position: static;
+                margin: 20px;
+                align-self: flex-start;
+            }
+
+            body {
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <a href="http://localhost:5501/kiofa.html" class="back-button">
+        Back to Main
+    </a>
+
+    <div class="header">
+        <h1 class="title">ScaledMFT Algorithm Visualization</h1>
+        <p class="subtitle">Demonstrating computational efficiency through intelligent image downscaling</p>
+    </div>
+
+    <div class="main-container">
+        <div class="stage-info">
+            <div>
+                <div class="stage-title">Step 1: Original Frame</div>
+                <div class="stage-description">Show the original 1280×1024 frame with keypoints</div>
+            </div>
+        </div>
+
+        <div class="visualization-area">
+            <div class="frame-container" id="frameContainer">
+                <div class="resolution-label" id="resolutionLabel">1280×1024</div>
+                <div class="frame-content" id="frameContent">
+                    <!-- Keypoints will be dynamically added here -->
+                </div>
+                <div class="processing-indicator" id="processingIndicator">Processing with MFT...</div>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="nextBtn">Next Step</button>
+            <button class="btn" id="resetBtn">Reset</button>
+            <button class="btn" id="autoBtn">Auto Play</button>
+        </div>
+    </div>
+
+    <script>
+        class ScaledMFTVisualization {
+            constructor() {
+                this.currentStage = 0;
+                this.isAnimating = false;
+                this.autoPlaying = false;
+                this.scaleFactor = 0.25;
+                this.originalWidth = 600;
+                this.originalHeight = 480;
+                this.keypoints = [];
+                this.flowArrows = [];
+
+                this.stages = [
+                    {
+                        title: "Step 1: Original Frame",
+                        description: "We start with the full-resolution frame (1280×1024) and the keypoints we want to track.",
+                        action: () => this.showOriginalFrame()
+                    },
+                    {
+                        title: "Step 2: Downscale Frame",
+                        description: "The frame and keypoints are scaled down (e.g., to 320×256) so tracking is faster.",
+                        action: () => this.animateDownscaling()
+                    },
+                    {
+                        title: "Step 3: Run MFT on Scaled Frame",
+                        description: "Tracking is performed on the smaller frame, reducing computation without losing motion accuracy.",
+                        action: () => this.highlightProcessing()
+                    },
+                    {
+                        title: "Step 4: Optical Flow Tracking",
+                        description: "The tracker estimates how each point moves between frames in the scaled space.",
+                        action: () => this.showOpticalFlow()
+                    },
+                    {
+                        title: "Step 5: Get Tracking Results",
+                        description: "We get the new positions of the tracked keypoints in the scaled-down frame.",
+                        action: () => this.showMFTOutput()
+                    },
+                    {
+                        title: "Step 6: Scale Results Back Up",
+                        description: "The tracked points are mapped back to the original resolution so they align with the full frame.",
+                        action: () => this.animateUpscaling()
+                    },
+                    {
+                        title: "Step 7: Final Tracked Points",
+                        description: "We now have the tracked keypoints at full resolution, ready to display or use.",
+                        action: () => this.showFinalResult()
+                    }
+                ];
+
+
+                this.initializeElements();
+                this.initializeKeypoints();
+                this.setupEventListeners();
+                this.updateStageInfo();
+            }
+
+            initializeElements() {
+                this.frameContainer = document.getElementById('frameContainer');
+                this.frameContent = document.getElementById('frameContent');
+                this.resolutionLabel = document.getElementById('resolutionLabel');
+                this.processingIndicator = document.getElementById('processingIndicator');
+                this.progressFill = document.getElementById('progressFill');
+                this.nextBtn = document.getElementById('nextBtn');
+                this.resetBtn = document.getElementById('resetBtn');
+                this.autoBtn = document.getElementById('autoBtn');
+                this.stageInfo = document.querySelector('.stage-info');
+
+                // Create flow overlay for fullscreen arrows
+                this.flowOverlay = document.createElement('div');
+                this.flowOverlay.className = 'flow-overlay';
+                document.body.appendChild(this.flowOverlay);
+            }
+
+            initializeKeypoints() {
+                // Clear existing keypoints
+                this.keypoints.forEach(kp => kp.element.remove());
+                this.keypoints = [];
+
+                // Generate keypoints at various positions
+                const positions = [
+                    { x: 0.2, y: 0.3 }, { x: 0.7, y: 0.2 }, { x: 0.4, y: 0.6 },
+                    { x: 0.8, y: 0.7 }, { x: 0.15, y: 0.8 }, { x: 0.6, y: 0.4 },
+                    { x: 0.3, y: 0.15 }, { x: 0.85, y: 0.45 }
+                ];
+
+                positions.forEach((pos, index) => {
+                    const keypoint = document.createElement('div');
+                    keypoint.className = 'keypoint';
+                    keypoint.style.left = `${pos.x * 100}%`;
+                    keypoint.style.top = `${pos.y * 100}%`;
+
+                    this.frameContent.appendChild(keypoint);
+                    this.keypoints.push({
+                        element: keypoint,
+                        originalX: pos.x,
+                        originalY: pos.y,
+                        currentX: pos.x,
+                        currentY: pos.y
+                    });
+                });
+
+                // Set initial frame size
+                this.frameContainer.style.width = `${this.originalWidth}px`;
+                this.frameContainer.style.height = `${this.originalHeight}px`;
+            }
+
+            setupEventListeners() {
+                this.nextBtn.addEventListener('click', () => this.nextStage());
+                this.resetBtn.addEventListener('click', () => this.reset());
+                this.autoBtn.addEventListener('click', () => this.toggleAutoPlay());
+            }
+
+            updatePerformanceStats() {
+                const scaledWidth = Math.floor(1280 * this.scaleFactor);
+                const scaledHeight = Math.floor(1024 * this.scaleFactor);
+                const speedup = Math.round((1 / this.scaleFactor) ** 2);
+                const memoryReduction = ((1 - this.scaleFactor ** 2) * 100).toFixed(2);
+
+                document.getElementById('scaledRes').textContent = `${scaledWidth}×${scaledHeight}`;
+                document.getElementById('scaleFactor').textContent = `${this.scaleFactor}x`;
+                document.getElementById('speedup').textContent = `~${speedup}x`;
+                document.getElementById('memoryReduction').textContent = `${memoryReduction}%`;
+                this.speedupIndicator.textContent = `~${speedup}x faster`;
+            }
+
+            updateStageInfo() {
+                if (this.currentStage < this.stages.length) {
+                    const stage = this.stages[this.currentStage];
+                    this.stageInfo.innerHTML = `
+                        <div>
+                            <div class="stage-title">${stage.title}</div>
+                            <div class="stage-description">${stage.description}</div>
+                        </div>
+                    `;
+                }
+
+                // Update progress bar
+                const progress = (this.currentStage / (this.stages.length - 1)) * 100;
+                this.progressFill.style.width = `${Math.max(0, progress)}%`;
+            }
+
+            async nextStage() {
+                if (this.isAnimating || this.currentStage >= this.stages.length) return;
+
+                this.isAnimating = true;
+                this.nextBtn.disabled = true;
+
+                await this.stages[this.currentStage].action();
+
+                this.currentStage++;
+                this.updateStageInfo();
+
+                this.isAnimating = false;
+                this.nextBtn.disabled = this.currentStage >= this.stages.length;
+
+                if (this.autoPlaying && this.currentStage < this.stages.length) {
+                    setTimeout(() => this.nextStage(), 2000);
+                }
+            }
+
+            async showOriginalFrame() {
+                // Reset to original state
+                this.frameContainer.style.width = `${this.originalWidth}px`;
+                this.frameContainer.style.height = `${this.originalHeight}px`;
+                this.resolutionLabel.textContent = '1280×1024';
+                this.processingIndicator.classList.remove('show');
+
+                // Clear any flow arrows
+                this.clearFlowArrows();
+
+                // Reset keypoints to original positions
+                this.keypoints.forEach(kp => {
+                    kp.element.style.left = `${kp.originalX * 100}%`;
+                    kp.element.style.top = `${kp.originalY * 100}%`;
+                    kp.currentX = kp.originalX;
+                    kp.currentY = kp.originalY;
+                });
+
+                await this.wait(500);
+            }
+
+            async animateDownscaling() {
+                const scaledWidth = Math.floor(this.originalWidth * this.scaleFactor);
+                const scaledHeight = Math.floor(this.originalHeight * this.scaleFactor);
+
+                // Animate frame scaling down
+                this.frameContainer.style.width = `${scaledWidth}px`;
+                this.frameContainer.style.height = `${scaledHeight}px`;
+                this.resolutionLabel.textContent = `320×256`;
+
+                // Scale keypoints proportionally
+                this.keypoints.forEach(kp => {
+                    kp.currentX = kp.originalX;
+                    kp.currentY = kp.originalY;
+                    kp.element.style.left = `${kp.currentX * 100}%`;
+                    kp.element.style.top = `${kp.currentY * 100}%`;
+                });
+
+                await this.wait(800);
+            }
+
+            async highlightProcessing() {
+                this.processingIndicator.classList.add('show');
+                await this.wait(1000);
+                this.processingIndicator.classList.remove('show');
+            }
+
+            async showOpticalFlow() {
+                this.clearFlowArrows();
+
+                // Show fullscreen flow overlay
+                this.flowOverlay.classList.add('active');
+
+                // Create dense grid of flow arrows across entire screen
+                const gridCols = 25;
+                const gridRows = 15;
+                const screenWidth = window.innerWidth;
+                const screenHeight = window.innerHeight;
+
+                for (let row = 0; row < gridRows; row++) {
+                    for (let col = 0; col < gridCols; col++) {
+                        const arrow = document.createElement('div');
+                        arrow.className = 'flow-arrow';
+
+                        // Position in grid
+                        const x = (col / (gridCols - 1)) * screenWidth;
+                        const y = (row / (gridRows - 1)) * screenHeight;
+                        arrow.style.left = `${x}px`;
+                        arrow.style.top = `${y}px`;
+
+                        // Vary arrow direction and length based on position
+                        const centerX = screenWidth / 2;
+                        const centerY = screenHeight / 2;
+                        const angleToCenter = Math.atan2(y - centerY, x - centerX);
+                        const rotation = (angleToCenter * 180 / Math.PI) + (Math.random() - 0.5) * 30;
+                        arrow.style.transform = `rotate(${rotation}deg)`;
+
+                        // Vary size based on distance from center
+                        const distanceFromCenter = Math.sqrt((x - centerX) ** 2 + (y - centerY) ** 2);
+                        const maxDistance = Math.sqrt(centerX ** 2 + centerY ** 2);
+                        const scale = 0.6 + 0.8 * (distanceFromCenter / maxDistance);
+                        arrow.style.width = `${30 * scale}px`;
+
+                        this.flowOverlay.appendChild(arrow);
+                        this.flowArrows.push(arrow);
+
+                        // Stagger the appearance in waves
+                        const delay = (row * 50) + (col * 20) + Math.random() * 200;
+                        setTimeout(() => {
+                            arrow.classList.add('active');
+                        }, delay);
+                    }
+                }
+
+                // Move keypoints during optical flow
+                this.keypoints.forEach((kp, index) => {
+                    setTimeout(() => {
+                        // Calculate new position with more noticeable movement
+                        const deltaX = (Math.random() - 0.5) * 0.15; // Larger movement
+                        const deltaY = (Math.random() - 0.5) * 0.15;
+                        kp.currentX = Math.max(0.05, Math.min(0.95, kp.originalX + deltaX));
+                        kp.currentY = Math.max(0.05, Math.min(0.95, kp.originalY + deltaY));
+
+                        kp.element.style.left = `${kp.currentX * 100}%`;
+                        kp.element.style.top = `${kp.currentY * 100}%`;
+
+                        // Add glow effect during movement
+                        kp.element.style.boxShadow = '0 0 25px rgba(74, 144, 226, 0.9)';
+                        kp.element.style.transform = 'scale(1.3)';
+
+                        setTimeout(() => {
+                            kp.element.style.boxShadow = '0 0 10px rgba(255, 255, 255, 0.6)';
+                            kp.element.style.transform = 'scale(1)';
+                        }, 1000);
+                    }, index * 150);
+                });
+
+                await this.wait(4000);
+
+                // Hide flow overlay
+                this.flowOverlay.classList.remove('active');
+            }
+
+            async showMFTOutput() {
+                // Show more dramatic movement of keypoints (tracking results)
+                this.keypoints.forEach((kp, index) => {
+                    setTimeout(() => {
+                        // More significant movement to show tracking results
+                        const deltaX = (Math.random() - 0.5) * 0.2; // Larger movement
+                        const deltaY = (Math.random() - 0.5) * 0.2;
+                        kp.currentX = Math.max(0.05, Math.min(0.95, kp.currentX + deltaX));
+                        kp.currentY = Math.max(0.05, Math.min(0.95, kp.currentY + deltaY));
+
+                        kp.element.style.left = `${kp.currentX * 100}%`;
+                        kp.element.style.top = `${kp.currentY * 100}%`;
+
+                        // Add tracking success indicator
+                        kp.element.style.boxShadow = '0 0 20px rgba(40, 167, 69, 0.8)';
+                        kp.element.style.backgroundColor = '#28a745';
+
+                        setTimeout(() => {
+                            kp.element.style.backgroundColor = '#fff';
+                            kp.element.style.boxShadow = '0 0 10px rgba(255, 255, 255, 0.6)';
+                        }, 800);
+                    }, index * 100);
+                });
+
+                await this.wait(1500);
+            }
+
+            async animateUpscaling() {
+                // Animate frame scaling back up
+                this.frameContainer.style.width = `${this.originalWidth}px`;
+                this.frameContainer.style.height = `${this.originalHeight}px`;
+                this.resolutionLabel.textContent = '1280×1024';
+
+                // Scale keypoints back to original coordinate system
+                this.keypoints.forEach(kp => {
+                    kp.element.style.left = `${kp.currentX * 100}%`;
+                    kp.element.style.top = `${kp.currentY * 100}%`;
+                });
+
+                await this.wait(800);
+            }
+
+            async showFinalResult() {
+                // Clear flow arrows
+                this.clearFlowArrows();
+
+                // Highlight that keypoints have been successfully tracked
+                this.keypoints.forEach((kp, index) => {
+                    setTimeout(() => {
+                        kp.element.style.boxShadow = '0 0 20px rgba(74, 144, 226, 0.8)';
+                        setTimeout(() => {
+                            kp.element.style.boxShadow = '0 0 10px rgba(255, 255, 255, 0.6)';
+                        }, 300);
+                    }, index * 100);
+                });
+
+                await this.wait(1500);
+            }
+
+            clearFlowArrows() {
+                this.flowArrows.forEach(arrow => arrow.remove());
+                this.flowArrows = [];
+                this.flowOverlay.classList.remove('active');
+            }
+
+            reset() {
+                if (this.isAnimating) return;
+
+                this.currentStage = 0;
+                this.autoPlaying = false;
+                this.autoBtn.textContent = 'Auto Play';
+                this.nextBtn.disabled = false;
+
+                this.clearFlowArrows();
+                this.initializeKeypoints();
+                this.updateStageInfo();
+
+                // Reset visual state
+                this.processingIndicator.classList.remove('show');
+            }
+
+            toggleAutoPlay() {
+                this.autoPlaying = !this.autoPlaying;
+                this.autoBtn.textContent = this.autoPlaying ? 'Stop Auto' : 'Auto Play';
+
+                if (this.autoPlaying && this.currentStage < this.stages.length) {
+                    this.nextStage();
+                }
+            }
+
+            wait(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        // Initialize the visualization when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new ScaledMFTVisualization();
+        });
+    </script>
+</body>
+
+</html>
